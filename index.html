@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Web3 Storage DApp</title>
+    <link rel="stylesheet" href="style.css">
+    <!-- Ethers.js kütüphanesi -->
+    <script src="https://cdn.ethers.io/lib/ethers-5.7.umd.min.js" type="application/javascript"></script>
+</head>
+<body>
+    <div class="container">
+        <h1>Web3 Veri Depolama</h1>
+        
+        <div class="card">
+            <button id="connectButton">MetaMask Bağla</button>
+            <p id="accountArea">Cüzdan: Bağlı Değil</p>
+        </div>
+
+        <div class="card">
+            <h3>Sayı Ekle (Sadece Sahibi)</h3>
+            <input type="number" id="numberInput" placeholder="Bir sayı girin">
+            <button id="storeButton">Kontrata Gönder</button>
+        </div>
+
+        <div class="card">
+            <h3>Kontrat Verileri</h3>
+            <button id="refreshButton">Verileri Güncelle</button>
+            <p>Toplam Kayıt: <span id="countArea">0</span></p>
+            <ul id="listArea"></ul>
+        </div>
+    </div>
+
+    <script>
+        const contractAddress = "0x6F6593FfE5ED5Ec97A6fFB9814E0Db029E88f0f1";
+        const abi = [
+            {"inputs":[{"internalType":"uint256","name":"num","type":"uint256"}],"name":"store","outputs":[],"stateMutability":"nonpayable","type":"function"},
+            {"inputs":[],"stateMutability":"nonpayable","type":"constructor"},
+            {"inputs":[],"name":"getCount","outputs":[{"internalType":"uint256","name":"","type":"uint256"}],"stateMutability":"view","type":"function"},
+            {"inputs":[],"name":"owner","outputs":[{"internalType":"address","name":"","type":"address"}],"stateMutability":"view","type":"function"},
+            {"inputs":[],"name":"retrieveAll","outputs":[{"internalType":"uint256[]","name":"","type":"uint256[]"}],"stateMutability":"view","type":"function"}
+        ];
+
+        let provider, signer, contract;
+
+        async function init() {
+            if (window.ethereum) {
+                provider = new ethers.providers.Web3Provider(window.ethereum);
+                document.getElementById('connectButton').onclick = connect;
+                document.getElementById('storeButton').onclick = storeValue;
+                document.getElementById('refreshButton').onclick = fetchData;
+            } else {
+                alert("Lütfen MetaMask yükleyin!");
+            }
+        }
+
+        async function connect() {
+            await provider.send("eth_requestAccounts", []);
+            signer = provider.getSigner();
+            const address = await signer.getAddress();
+            document.getElementById('accountArea').innerText = "Cüzdan: " + address;
+            contract = new ethers.Contract(contractAddress, abi, signer);
+            fetchData();
+        }
+
+        async function storeValue() {
+            const val = document.getElementById('numberInput').value;
+            if (!val) return alert("Sayı girin");
+            try {
+                const tx = await contract.store(val);
+                alert("İşlem gönderildi: " + tx.hash);
+                await tx.wait();
+                alert("İşlem onaylandı!");
+                fetchData();
+            } catch (err) {
+                console.error(err);
+                alert("Hata: " + (err.reason || "İşlem reddedildi. Sadece kontrat sahibi ekleme yapabilir."));
+            }
+        }
+
+        async function fetchData() {
+            if (!contract) return;
+            const count = await contract.getCount();
+            const numbers = await contract.retrieveAll();
+            
+            document.getElementById('countArea').innerText = count.toString();
+            const listArea = document.getElementById('listArea');
+            listArea.innerHTML = "";
+            numbers.forEach(n => {
+                const li = document.createElement('li');
+                li.innerText = n.toString();
+                listArea.appendChild(li);
+            });
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
